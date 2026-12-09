@@ -7,9 +7,8 @@ class InventoryItem(TypedDict):
     ID: int
     number: str
     name: str
-    writtenOff: bool
-    inRepair: bool
-
+    writtenOff: str
+    
 
 app = Flask(__name__)
 CORS(app)
@@ -32,8 +31,8 @@ def add_item():
         "ID": next_id,
         "number": data["number"],
         "name": data["name"],
-        "writtenOff": data.get("writtenOff", False),
-        "inRepair": data.get("inRepair", False),
+        "writtenOff": data.get("writtenOff", "False")
+        
     }
     next_id += 1
     inventory.append(item)
