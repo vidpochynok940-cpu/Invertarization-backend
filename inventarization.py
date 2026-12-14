@@ -13,7 +13,7 @@ class InventoryItem(TypedDict):
 app = Flask(__name__)
 CORS(app)
 
-inventory: list[InventoryItem] = []
+inventory: list[InventoryItem] = [6767]
 next_id = 1
 
 
