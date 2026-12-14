@@ -13,7 +13,7 @@ class InventoryItem(TypedDict):
 app = Flask(__name__) #створює об'єкт вебсервера app; __name__ — спеціальна змінна Python з ім'ям поточного модуля, потрібна Flask для пошуку шляхів
 CORS(app)
 
-inventory: list[InventoryItem] = [] #inventory зберігає список елементів; : list[InventoryItem] підказує аналізатору типів, що це список словників InventoryItem, а = [] створює порожній список.
+inventory: list[InventoryItem] = [{"ID": 1, "number": "001", "name": "Item 1", "writtenOff": "False"}] #inventory зберігає список елементів; : list[InventoryItem] підказує аналізатору типів, що це список словників InventoryItem, а = [] створює порожній список.
 next_id = 1
 
 
