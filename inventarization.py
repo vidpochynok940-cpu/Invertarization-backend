@@ -2,14 +2,12 @@ from typing import TypedDict
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 
-
 class InventoryItem(TypedDict):
     ID: int
     number: str
     name: str 
     writtenOff: str #тому що у фронтенді цей тип даних буде відповідати за вибір трьох значень
     
-
 app = Flask(__name__) #створює об'єкт вебсервера app; __name__ — спеціальна змінна Python з ім'ям поточного модуля, потрібна Flask для пошуку шляхів
 CORS(app)
 
@@ -45,7 +43,7 @@ def add_item():
 
 
 @app.route("/inventory/<int:item_id>", methods=["PUT"])
-def update_item(item_id):
+def update_item(item_id: int):
     data = request.get_json()
 
     for item in inventory:
