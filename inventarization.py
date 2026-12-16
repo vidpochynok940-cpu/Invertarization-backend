@@ -1,70 +1,101 @@
+import sqlite3
 from typing import TypedDict
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 
+
 class InventoryItem(TypedDict):
     ID: int
     number: str
-    name: str 
-    writtenOff: str #тому що у фронтенді цей тип даних буде відповідати за вибір трьох значень
-    
-app = Flask(__name__) #створює об'єкт вебсервера app; __name__ — спеціальна змінна Python з ім'ям поточного модуля, потрібна Flask для пошуку шляхів
+    name: str
+    writtenOff: str  # тому що у фронтенді цей тип даних буде відповідати за вибір трьох значень
+
+
+app = Flask(__name__)  # створює об'єкт вебсервера app
 CORS(app)
 
-inventory: list[InventoryItem] = [] 
-
-def get_free_id() -> int:
-    used_ids = {item["ID"] for item in inventory}
-    new_id = 1
-    while new_id in used_ids:
-        new_id += 1
-    return new_id
+DB_FILE = "inventory.db"  # дані лежать у файлі, а не в списку в пам'яті
 
 
-@app.route("/inventory", methods=["GET"]) #@app.route(...) прив'язує URL "/inventory" і HTTP-метод "GET" (читання даних) до функції def (оголошення функції) get_inventory, яка виконує return jsonify(inventory) (повертає список у форматі JSON)
+def get_db():  # відкриває з'єднання з базою
+    conn = sqlite3.connect(DB_FILE)
+    conn.row_factory = sqlite3.Row  # щоб рядок можна було перетворити на словник
+    return conn
+
+
+def init_db():  # створює таблицю, якщо її ще немає
+    with get_db() as conn:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS inventory (
+                ID INTEGER PRIMARY KEY AUTOINCREMENT,
+                number TEXT NOT NULL,
+                name TEXT NOT NULL,
+                writtenOff TEXT NOT NULL DEFAULT 'working'
+            )
+        """)
+
+
+init_db()  # викликаємо одразу, щоб таблиця існувала за будь-якого способу запуску
+
+
+@app.route("/inventory", methods=["GET"])
 def get_inventory():
-    return jsonify(inventory)
+    with get_db() as conn:
+        rows = conn.execute("SELECT * FROM inventory ORDER BY ID").fetchall()
+    return jsonify([dict(row) for row in rows])
 
 
-@app.route("/inventory", methods=["POST"]) # обробляє "POST"-запити (створення запису) на "/inventory"
+@app.route("/inventory", methods=["POST"])
 def add_item():
-    global next_id
     data = request.get_json()
 
-    item: InventoryItem = { # створює словник item: бере поточний next_id, читає обов'язкові ключі data["number"] і data["name"], а data.get("writtenOff", "False") безпечно бере "writtenOff" або підставляє "False", якщо ключа немає.
-        "ID": get_free_id(),
-        "number": data["number"],
-        "name": data["name"],
-        "writtenOff": data.get("writtenOff", "working")
-        
-    }
-    inventory.append(item) # додає новий запис item до списку inventory
-    return jsonify(item), 201 #повертає створений запис у JSON і HTTP-код 201 (ресурс створено)
+    with get_db() as conn:
+        cur = conn.execute(
+            "INSERT INTO inventory (number, name, writtenOff) VALUES (?, ?, ?)",
+            (data["number"], data["name"], data.get("writtenOff", "working")),
+        )
+        row = conn.execute(
+            "SELECT * FROM inventory WHERE ID = ?", (cur.lastrowid,)
+        ).fetchone()
+    return jsonify(dict(row)), 201  # повертає створений запис і код 201
 
 
 @app.route("/inventory/<int:item_id>", methods=["PUT"])
 def update_item(item_id: int):
     data = request.get_json()
 
-    for item in inventory:
-        if item["ID"] == item_id:
-            item["number"] = data.get("number", item["number"])
-            item["name"] = data.get("name", item["name"])
-            item["writtenOff"] = data.get("writtenOff", item["writtenOff"])
-            return jsonify(item), 200
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT * FROM inventory WHERE ID = ?", (item_id,)
+        ).fetchone()
 
-    return jsonify({"error": "Пристрій не знайдено"}), 404
-  
-  
+        if row is None:
+            return jsonify({"error": "Пристрій не знайдено"}), 404
+
+        conn.execute(
+            "UPDATE inventory SET number = ?, name = ?, writtenOff = ? WHERE ID = ?",
+            (
+                data.get("number", row["number"]),
+                data.get("name", row["name"]),
+                data.get("writtenOff", row["writtenOff"]),
+                item_id,
+            ),
+        )
+        updated = conn.execute(
+            "SELECT * FROM inventory WHERE ID = ?", (item_id,)
+        ).fetchone()
+    return jsonify(dict(updated)), 200
+
+
 @app.route("/inventory/<int:item_id>", methods=["DELETE"])
 def delete_item(item_id: int):
-    for item in inventory:
-        if item["ID"] == item_id:
-            inventory.remove(item)
-            return "", 204
+    with get_db() as conn:
+        cur = conn.execute("DELETE FROM inventory WHERE ID = ?", (item_id,))
 
-    return jsonify({"error": "Пристрій не знайдено"}), 404
+    if cur.rowcount == 0:
+        return jsonify({"error": "Пристрій не знайдено"}), 404
+    return "", 204
 
 
-if __name__ == "__main__": #запускають сервер app.run(...) у режимі налагодження (debug=True) лише тоді, коли файл запущено напряму.
-    app.run(debug=True) 
+if __name__ == "__main__":
+    app.run(debug=True)
