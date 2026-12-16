@@ -25,14 +25,14 @@ def get_db():  # відкриває з'єднання з базою
 
 def init_db():  # створює таблицю, якщо її ще немає
     with get_db() as conn:
-        conn.execute("""
+        conn.execute(""" 
             CREATE TABLE IF NOT EXISTS inventory (
-                ID INTEGER PRIMARY KEY AUTOINCREMENT,
+                ID INTEGER PRIMARY KEY,
                 number TEXT NOT NULL,
                 name TEXT NOT NULL,
                 writtenOff TEXT NOT NULL DEFAULT 'working'
             )
-        """)
+        """) # створенна база даних. conn.execute - виконує запит бази даних
 
 
 init_db()  # викликаємо одразу, щоб таблиця існувала за будь-якого способу запуску
@@ -50,12 +50,12 @@ def add_item():
     data = request.get_json()
 
     with get_db() as conn:
-        cur = conn.execute(
-            "INSERT INTO inventory (number, name, writtenOff) VALUES (?, ?, ?)",
+        cur = conn.execute( #cur = conn.execute(...) — коли потрібен сам курсор і його лічильники
+            "INSERT INTO inventory (number, name, writtenOff) VALUES (?, ?, ?)", #? - це плейсхолдери для значень, які будуть передані 
             (data["number"], data["name"], data.get("writtenOff", "working")),
         )
         row = conn.execute(
-            "SELECT * FROM inventory WHERE ID = ?", (cur.lastrowid,)
+            "SELECT * FROM inventory WHERE ID = ?", (cur.lastrowid,) #ID останнього доданого рядка
         ).fetchone()
     return jsonify(dict(row)), 201  # повертає створений запис і код 201
 
@@ -64,8 +64,8 @@ def add_item():
 def update_item(item_id: int):
     data = request.get_json()
 
-    with get_db() as conn:
-        row = conn.execute(
+    with get_db() as conn: 
+        row = conn.execute( #коли одразу забирають рядок 
             "SELECT * FROM inventory WHERE ID = ?", (item_id,)
         ).fetchone()
 
@@ -92,7 +92,7 @@ def delete_item(item_id: int):
     with get_db() as conn:
         cur = conn.execute("DELETE FROM inventory WHERE ID = ?", (item_id,))
 
-    if cur.rowcount == 0:
+    if cur.rowcount == 0: #скільки рядків зачепив запит
         return jsonify({"error": "Пристрій не знайдено"}), 404
     return "", 204
 
