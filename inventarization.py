@@ -27,22 +27,22 @@ def init_db():  # створює таблицю, якщо її ще немає
     with get_db() as conn:
         conn.execute(""" 
             CREATE TABLE IF NOT EXISTS inventory (
-                ID INTEGER PRIMARY KEY,
+                ID INTEGER PRIMARY KEY,        
                 number TEXT NOT NULL,
                 name TEXT NOT NULL,
                 writtenOff TEXT NOT NULL DEFAULT 'working'
             )
-        """) # створенна база даних. conn.execute - виконує запит бази даних
+        """) # створенна база даних. conn.execute - виконує запит бази даних. опис головного ідентифікатора кожного запису в таблиці inventory. Він об'єднує назву стовпця, тип даних та особливий статус первинного ключа.
 
-
+# """багаторядковий рядок"""
 init_db()  # викликаємо одразу, щоб таблиця існувала за будь-якого способу запуску
 
 
 @app.route("/inventory", methods=["GET"])
 def get_inventory():
     with get_db() as conn:
-        rows = conn.execute("SELECT * FROM inventory ORDER BY ID").fetchall()
-    return jsonify([dict(row) for row in rows])
+        rows = conn.execute("SELECT * FROM inventory ORDER BY ID").fetchall() #Цей рядок читає всі записи з таблиці inventory у базі inventory.db
+    return jsonify([dict(row) for row in rows]) # перетворює список рядків із бази даних на JSON-відповідь і повертає її клієнту (фронтенду) з маршруту GET /inventory
 
 
 @app.route("/inventory", methods=["POST"])
